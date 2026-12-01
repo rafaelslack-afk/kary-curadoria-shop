@@ -10,25 +10,52 @@ interface FloatingCoupon {
   type: "percent" | "fixed";
 }
 
+const DISMISSED_KEY = "coupon_dismissed";
+
+function readDismissed(): string | null {
+  try {
+    return sessionStorage.getItem(DISMISSED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeDismissed(code: string) {
+  try {
+    sessionStorage.setItem(DISMISSED_KEY, code);
+  } catch {
+    /* navegação privada sem storage: só não lembra o fechamento */
+  }
+}
+
 export function FloatingCoupon() {
   const [coupon, setCoupon] = useState<FloatingCoupon | null>(null);
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
+  // Sempre confirma com o servidor ao carregar a página: o cupom exibido é
+  // só o que /api/coupons/floating devolve agora (nada vem do navegador).
+  // O sessionStorage guarda apenas o CÓDIGO do aviso que a cliente fechou,
+  // para não reabrir o mesmo cupom; um cupom novo volta a aparecer.
   useEffect(() => {
-    const wasDismissed = sessionStorage.getItem("coupon_dismissed");
-    if (wasDismissed) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    fetch("/api/coupons/floating")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data) {
-          setCoupon(data);
-          setTimeout(() => setVisible(true), 3000);
-        }
+    fetch("/api/coupons/floating", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: FloatingCoupon | null) => {
+        if (cancelled || !data?.code) return;
+        if (readDismissed() === data.code) return;
+        setCoupon(data);
+        timer = setTimeout(() => setVisible(true), 3000);
       })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
   function handleCopy() {
@@ -42,7 +69,7 @@ export function FloatingCoupon() {
 
   function handleDismiss() {
     setVisible(false);
-    sessionStorage.setItem("coupon_dismissed", "true");
+    if (coupon) writeDismissed(coupon.code);
     setTimeout(() => setDismissed(true), 400);
   }
 

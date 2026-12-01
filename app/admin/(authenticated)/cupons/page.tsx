@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Tag, Plus, Pencil, X, Check } from "lucide-react";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { floatingBlockReason } from "@/lib/floating-coupon";
 
 interface Coupon {
   id: string;
@@ -21,6 +22,17 @@ interface Coupon {
   product_id: string | null;
   product_sku?: string | null;   // populado via join no fetch
   allowed_payment_methods: string;
+}
+
+// Código exibido agora no cupom flutuante do site (rota pública, sem cache).
+async function loadLiveFloatingCode(): Promise<string | null> {
+  try {
+    const res = await fetch("/api/coupons/floating", { cache: "no-store" });
+    const data = res.ok ? await res.json() : null;
+    return data?.code ?? null;
+  } catch {
+    return null;
+  }
 }
 
 interface ProductOption {
@@ -54,14 +66,19 @@ export default function CuponsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // Código que o site está exibindo agora no cupom flutuante (resposta da
+  // própria rota pública, sem cache). null = nenhum cupom no site.
+  const [liveFloatingCode, setLiveFloatingCode] = useState<string | null>(null);
+
   useEffect(() => { fetchCoupons(); fetchProducts(); }, []);
 
   async function fetchCoupons() {
     try {
-      const res = await fetch("/api/admin/coupons");
+      const res = await fetch("/api/admin/coupons", { cache: "no-store" });
       if (res.ok) setCoupons(await res.json());
     } catch { /* ignore */ }
     finally { setLoading(false); }
+    loadLiveFloatingCode().then(setLiveFloatingCode);
   }
 
   async function fetchProducts() {
@@ -165,6 +182,7 @@ export default function CuponsPage() {
     setCoupons((prev) =>
       prev.map((x) => (x.id === c.id ? { ...x, active: !x.active } : x))
     );
+    loadLiveFloatingCode().then(setLiveFloatingCode);
   }
 
   const isExpired = (c: Coupon) =>
@@ -470,6 +488,23 @@ export default function CuponsPage() {
         </div>
       )}
 
+      {/* Cupom flutuante exibido agora no site */}
+      {!loading && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-[#A0622A]/30 bg-[#A0622A]/5 px-4 py-2.5 text-sm text-kc-dark">
+          <span className="text-[13px]">🏷️</span>
+          {liveFloatingCode ? (
+            <span>
+              Cupom flutuante no site agora: <strong className="font-mono">{liveFloatingCode}</strong>
+            </span>
+          ) : (
+            <span className="text-gray-500">
+              Nenhum cupom flutuante no site agora (precisa estar marcado como flutuante, ativo,
+              dentro da validade e abaixo do limite de usos).
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Tabela */}
       {loading ? (
         <div className="bg-white rounded-lg border border-gray-200 p-8 text-center text-gray-400">
@@ -511,9 +546,19 @@ export default function CuponsPage() {
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-sm font-medium text-kc-dark">{c.code}</span>
                         {c.is_floating && (
-                          <span title="Cupom flutuante ativo" className="text-[11px]">🏷️</span>
+                          <span title="Marcado como cupom flutuante" className="text-[11px]">🏷️</span>
                         )}
                       </div>
+                      {liveFloatingCode === c.code ? (
+                        <span className="mt-1 inline-block text-[10px] tracking-wider uppercase px-2 py-0.5 rounded-full bg-[#A0622A] text-white font-medium">
+                          No site agora
+                        </span>
+                      ) : c.is_floating ? (
+                        <span className="mt-1 inline-block text-[10px] text-amber-700">
+                          Flutuante, mas não aparece no site
+                          {floatingBlockReason(c) ? ` (${floatingBlockReason(c)})` : ""}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <span
