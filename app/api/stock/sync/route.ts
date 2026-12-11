@@ -95,12 +95,13 @@ const COLOR_TO_SKU: Record<string, string> = {
   "Terracota":       "TERRACOTA",
 
   // Verdes
-  "Verde":           "VERDE",
-  "Verde Agua":      "VERDEA",
-  "Verde Água":      "VERDEA",
-  "Verde Folha":     "VERDEF",
-  "Verde Musgo":     "MUSGO",
-  "Verde Oliva":     "OLIVA",
+  "Verde":            "VERDE",
+  "Verde Agua":       "VERDEA",
+  "Verde Água":       "VERDEA",
+  "Verde Bandeira":   "VERDE-BANDEIRA",
+  "Verde Folha":      "VERDEF",
+  "Verde Musgo":      "MUSGO",
+  "Verde Oliva":      "OLIVA",
 
   // Vermelho
   "Vermelho":        "VERMELHO",

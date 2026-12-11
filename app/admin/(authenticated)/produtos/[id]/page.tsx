@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Save, Package2, Layers, RefreshCw, Upload, X
 import { Button } from "@/components/ui/button";
 import { CopyShortLinkButton } from "@/components/admin/CopyShortLinkButton";
 import { cn, slugify } from "@/lib/utils";
+import { normalizeForSku } from "@/lib/sku";
 import { normalizeTikTokUrl } from "@/lib/tiktok-shop";
 import { STOCK_BUFFER } from "@/lib/constants";
 import type { Category, ProductVariant, Color, Size, ProductType } from "@/types/database";
@@ -47,10 +48,6 @@ async function uploadProductImages(files: File[]): Promise<string[]> {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function abbrev(name: string) {
-  return name.replace(/\s+/g, "").toUpperCase().slice(0, 4);
-}
 
 // ── Componente ────────────────────────────────────────────────────────────────
 
@@ -244,7 +241,7 @@ export default function EditarProdutoPage() {
           const existing = prev.find((c) => c.colorId === color.id && c.sizeId === size.id);
           const alreadyExists = variants.some((v) => v.color === color.name && v.size === size.name && v.active);
           if (alreadyExists) continue;
-          const sku = skuBase ? `${skuBase}-${abbrev(color.name)}-${size.name}`.toUpperCase() : "";
+          const sku = skuBase ? `${skuBase}-${normalizeForSku(color.name)}-${normalizeForSku(size.name)}` : "";
           cells.push(existing ?? {
             colorId: color.id, colorName: color.name,
             sizeId: size.id,  sizeName: size.name,
@@ -533,20 +530,28 @@ export default function EditarProdutoPage() {
     }
     setLoading(true); setError("");
     try {
+      let saved = 0;
       for (const cell of newGrid) {
-        await fetch(`/api/products/${id}/variants`, {
+        const res = await fetch(`/api/products/${id}/variants`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ size: cell.sizeName, color: cell.colorName, sku: cell.sku, stock_qty: cell.stock_qty, stock_min: cell.stock_min }),
         });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          setError(d.error ?? `Erro ao salvar variante ${cell.sku}.`);
+          setLoading(false);
+          return;
+        }
+        saved++;
       }
-      const res = await fetch(`/api/products/${id}/variants`);
-      const data = await res.json();
+      const refreshRes = await fetch(`/api/products/${id}/variants`);
+      const data = await refreshRes.json();
       setVariants((Array.isArray(data) ? data : []).map((v: ProductVariant) => ({ ...v })));
       setSelectedColorIds([]);
       setSelectedSizeIds([]);
       setNewGrid([]);
-      setSuccess(`${newGrid.length} variação(ões) adicionada(s)!`);
+      setSuccess(`${saved} variação(ões) adicionada(s)!`);
       setTimeout(() => setSuccess(""), 3000);
     } catch {
       setError("Erro ao adicionar variações.");
