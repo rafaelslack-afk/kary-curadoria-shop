@@ -76,10 +76,11 @@ export async function POST(
 
     if (error) {
       if (error.code === "23505") {
-        return NextResponse.json(
-          { error: "Ja existe uma variacao com este SKU." },
-          { status: 409 }
-        );
+        const isColorSize = error.message.includes("color") && error.message.includes("size");
+        const msg = isColorSize
+          ? `Já existe uma variante com a cor "${body.color ?? ""}" no tamanho "${body.size}".`
+          : `Já existe uma variante com o SKU ${body.sku}.`;
+        return NextResponse.json({ error: msg }, { status: 409 });
       }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
