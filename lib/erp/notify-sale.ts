@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paymentOptionParaErp } from "@/lib/payment-option";
+import { couponDiscountPercent } from "@/lib/erp/coupon-percent";
 
 // ── Notificação ERP — nova venda online ───────────────────────────────────────
 // Único ponto que envia a venda ao ERP (POST {ERP_BASE_URL}/api/kvo/sale →
@@ -103,7 +104,7 @@ async function notifyInner(orderId: string, source: string): Promise<ErpNotifyRe
   // 2. Dados do pedido e itens.
   const { data: order, error: orderErr } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, guest_name, guest_email, customer_phone, subtotal, shipping_cost, discount, total, payment_method, payment_type, installments, shipping_service, erp_notify_attempts")
+    .select("id, order_number, customer_id, guest_name, guest_email, customer_phone, subtotal, shipping_cost, discount, coupon_code, total, payment_method, payment_type, installments, shipping_service, erp_notify_attempts")
     .eq("id", orderId)
     .single();
 
@@ -189,7 +190,12 @@ async function notifyInner(orderId: string, source: string): Promise<ErpNotifyRe
     items: mappedItems,
     subtotal: order.subtotal,
     shipping_cost: order.shipping_cost,
+    // Desconto do cupom em REAIS (mantido para compatibilidade com o ERP).
     discount: order.discount ?? 0,
+    // Cupom em PERCENTUAL sobre o subtotal (campo de desconto do ERP é em %).
+    // O ERP soma a taxa de cartão conforme payment_option.
+    coupon_code: order.coupon_code ?? null,
+    coupon_discount_percent: couponDiscountPercent(order.discount, order.subtotal),
     total: order.total,
     payment_method: order.payment_method,
     payment_option: paymentOptionParaErp(order.payment_method, order.payment_type, order.installments),
