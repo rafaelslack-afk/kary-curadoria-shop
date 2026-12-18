@@ -80,6 +80,7 @@ Existem **duas regras distintas** no código atual — é fundamental respeitar 
   - Checkout (`InstallmentSelector.tsx` + `CardTokenizerForm.tsx`): antes da leitura do BIN do cartão, estima 1x–3x sem juros e 4x–12x com juros Price de 1,99% a.m.; após detectar o BIN, carrega os `payer_costs` reais do Mercado Pago (`installment_rate === 0` = sem juros).
 - **Classificação para o ERP (`lib/payment-option.ts`):**
   - PIX → `pix` | Débito → `debito` | Crédito 1x → `credito_avista` | Crédito 2x–3x → `credito_3x` | Crédito 4x+ → `credito_parcelado`.
+- **Desconto enviado ao ERP (`lib/erp/coupon-percent.ts`):** o campo de desconto do ERP é em **percentual**. O KVO envia `discount` (cupom em R$, mantido por compatibilidade), `coupon_code` e `coupon_discount_percent` (cupom em % sobre o subtotal dos produtos, 2 casas; cupom fixo é convertido). A **taxa de cartão é regra do ERP**, somada (soma simples) ao percentual do cupom conforme `payment_option`: crédito à vista e 4x+ = **5%**, crédito 2x–3x = **10%**, PIX e débito = **0%**. Ex.: cupom 5% + crédito à vista = 10%; + crédito 3x = 15%. O valor no ERP fica líquido das taxas, abaixo do total pago no KVO.
 
 ### 3.3 Frete e Logística (Melhor Envio — Correios e J&T Express)
 - **Origem:** Brás, SP (`MELHORENVIO_CEP_ORIGEM`, fallback `03012020`).
