@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useMemo, useRef, useCallback, useEffect } from "react";
-import Image from "next/image";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ShoppingBag, Check, Zap, ZoomIn, Truck, CreditCard } from "lucide-react";
+import { ChevronLeft, ShoppingBag, Check, Zap, Truck, CreditCard } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { getBestInstallment } from "@/lib/installments";
 import { calcularPrecoComPlusSize } from "@/lib/pricing";
@@ -17,70 +16,7 @@ import { tiktokProperties } from "@/lib/tracking/contents";
 import { catalogCode, catalogItemId } from "@/lib/meta-catalog";
 import type { Product, ProductVariant, Category } from "@/types/database";
 import { TikTokShopLink, TikTokIcon } from "@/components/loja/tiktok-shop-link";
-
-// ── Componente de imagem com zoom/pan ────────────────────────────────────────
-
-function ZoomableImage({
-  src,
-  alt,
-  objectFit = "cover",
-}: {
-  src: string;
-  alt: string;
-  objectFit?: "cover" | "contain";
-}) {
-  const [transform, setTransform] = useState("scale(1)");
-  const [isZoomed, setIsZoomed] = useState(false);
-  const [transition, setTransition] = useState("transform 0.3s ease-out");
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const handleMouseEnter = useCallback(() => {
-    setTransition("transform 0.15s ease-out");
-    setIsZoomed(true);
-  }, []);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    const tx = (50 - x) * 0.7;
-    const ty = (50 - y) * 0.7;
-    setTransform(`scale(2.2) translate(${tx}%, ${ty}%)`);
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    setTransition("transform 0.35s ease-out");
-    setTransform("scale(1)");
-    setIsZoomed(false);
-  }, []);
-
-  return (
-    <div
-      ref={containerRef}
-      className="relative w-full h-full overflow-hidden"
-      style={{ cursor: isZoomed ? "crosshair" : "zoom-in" }}
-      onMouseEnter={handleMouseEnter}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-    >
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes="(max-width: 768px) 100vw, 50vw"
-        className={`${objectFit === "contain" ? "object-contain" : "object-cover"} will-change-transform`}
-        style={{ transform, transition }}
-        priority
-      />
-      {!isZoomed && (
-        <div className="absolute bottom-3 right-3 hidden md:flex items-center gap-1.5 bg-black/40 text-white text-[10px] tracking-wide px-2.5 py-1.5 rounded-full pointer-events-none select-none backdrop-blur-sm">
-          <ZoomIn size={11} />
-          Passe o mouse para ampliar
-        </div>
-      )}
-    </div>
-  );
-}
+import { ProductGallery } from "@/components/loja/product-gallery";
 
 interface Props {
   product: Product & { categories: Category | null };
@@ -467,91 +403,16 @@ export function ProductClient({ product, variants, colorHexMap, tiktokShop }: Pr
 
       <div className="grid grid-cols-1 md:grid-cols-2 md:items-start gap-8 md:gap-6 lg:gap-12">
 
-        {/* ── Gallery ── */}
+        {/* ── Gallery (carrossel no celular, tela cheia com zoom) ── */}
         <div>
-
-          {/* Mobile gallery — mantido intacto */}
-          <div className="md:hidden space-y-3">
-            <div className="relative w-full aspect-[3/4] bg-kc-cream overflow-hidden">
-              {images.length > 0 ? (
-                <ZoomableImage src={images[selectedImage]} alt={product.name} />
-              ) : (
-                imgPlaceholder
-              )}
-              {badges}
-            </div>
-            {images.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {images.map((src, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setSelectedImage(i)}
-                    className={`relative shrink-0 w-16 aspect-[3/4] bg-kc-cream overflow-hidden border transition-colors ${
-                      selectedImage === i
-                        ? "border-kc"
-                        : "border-kc-line hover:border-kc-muted"
-                    }`}
-                  >
-                    <Image
-                      src={src}
-                      alt={`${product.name} ${i + 1}`}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Desktop gallery — thumbnails verticais à esquerda */}
-          <div
-            className="hidden md:flex gap-2 lg:gap-3"
-            style={{ height: "calc(100vh - 160px)", maxHeight: "calc(100vh - 160px)" }}
-          >
-            {/* Thumbs verticais */}
-            {images.length > 1 && (
-              <div
-                className="flex flex-col gap-2 overflow-y-auto shrink-0 [&::-webkit-scrollbar]:hidden"
-                style={{ scrollbarWidth: "none" }}
-              >
-                {images.map((src, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setSelectedImage(i)}
-                    className={`relative shrink-0 w-14 h-[70px] lg:w-16 lg:h-20 bg-kc-cream overflow-hidden border transition-colors ${
-                      selectedImage === i
-                        ? "border-kc"
-                        : "border-kc-line hover:border-kc-muted"
-                    }`}
-                  >
-                    <Image
-                      src={src}
-                      alt={`${product.name} ${i + 1}`}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Imagem principal */}
-            <div className="relative flex-1 bg-kc-cream overflow-hidden">
-              {images.length > 0 ? (
-                <ZoomableImage
-                  src={images[selectedImage]}
-                  alt={product.name}
-                  objectFit="contain"
-                />
-              ) : (
-                imgPlaceholder
-              )}
-              {badges}
-            </div>
-          </div>
+          <ProductGallery
+            images={images}
+            alt={product.name}
+            selectedIndex={selectedImage}
+            onSelect={setSelectedImage}
+            badges={badges}
+            placeholder={imgPlaceholder}
+          />
         </div>
 
         {/* ── Info ── */}
