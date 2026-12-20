@@ -73,7 +73,7 @@ scripts/                # Utilitários CLI (favicon, teste de links curtos, cons
    - `createAnonClient()` (`anon.ts`): rotas públicas da loja sem cookies (evita renovar sessão de admin logado no mesmo navegador).
    - `createClient()` (`server.ts`): exclusivo para validação de sessão admin (`requireAdmin()`).
    - `createClient()` (`client.ts`): exclusivo para login/logout no browser (`autoRefreshToken: false` para não competir com o `middleware.ts`).
-2. **Separação isomórfica estrita:** `lib/pricing.ts`, `lib/stock-availability.ts`, `lib/tiktok-shop.ts`, `lib/meta-catalog.ts`, `lib/storage-image.ts`, `lib/atacado/pricing.ts` e `lib/tracking/contents.ts` são importados por componentes client. **Nunca** importe `@/lib/supabase/*` nesses arquivos; leituras de banco ficam em arquivos `*-server.ts`.
+2. **Separação isomórfica estrita:** `lib/pricing.ts`, `lib/stock-availability.ts`, `lib/tiktok-shop.ts`, `lib/meta-catalog.ts`, `lib/storage-image.ts`, `lib/gallery-image.ts`, `lib/atacado/pricing.ts` e `lib/tracking/contents.ts` são importados por componentes client. **Nunca** importe `@/lib/supabase/*` nesses arquivos; leituras de banco ficam em arquivos `*-server.ts`.
 3. **ISR seguro contra falhas transitórias:** em `app/(loja)/produtos/[slug]/page.tsx` e `app/feed.xml/route.ts`, erros do Supabase **devem lançar exceção** (nunca retornar `notFound()` ou XML vazio), para o ISR preservar o cache anterior válido.
 
 ### 4.2 Segurança e Autenticação
