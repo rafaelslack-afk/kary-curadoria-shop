@@ -3,6 +3,8 @@ import { Footer } from "@/components/loja/footer";
 import { WhatsAppFloat } from "@/components/loja/whatsapp-float";
 import { FloatingCoupon } from "@/components/loja/floating-coupon";
 import { ChatWidget } from "@/components/loja/ChatWidget";
+import { FaixaRetorno } from "@/components/loja/faixa-retorno";
+import { SCRIPT_RESERVA_FAIXA } from "@/lib/navegacao-origem";
 import { PrelaunchHome } from "@/components/loja/prelaunch-home";
 import { formatLaunchDatePtBr, isStorePrelaunchActive } from "@/lib/store-launch";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -57,6 +59,11 @@ export default async function LojaLayout({
 
   return (
     <div className="flex flex-col min-h-screen">
+      {/* Faixa de retorno (só para quem veio por link do outro catálogo nesta
+          aba). O script, logo depois dela, reserva a altura antes da primeira
+          pintura — precisa ficar imediatamente após <FaixaRetorno />. */}
+      <FaixaRetorno />
+      <script dangerouslySetInnerHTML={{ __html: SCRIPT_RESERVA_FAIXA }} />
       <Navbar navLinks={navLinks} />
       <main className="flex-1">{children}</main>
       <Footer />

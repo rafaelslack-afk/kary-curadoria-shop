@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Loader2, MessageCircle, Trash2, Truck } from "lucide-react";
 import { useAtacadoConfig, useMounted } from "@/components/atacado/AtacadoProvider";
 import { BotaoCatalogo } from "@/components/atacado/BotaoCatalogo";
+import { LinkVarejo } from "@/components/atacado/LinkVarejo";
 import { SeletorPagamento, useFormaPagamento } from "@/components/atacado/SeletorPagamento";
 import { useAtacadoCart, MAX_QTD_POR_ITEM, type AtacadoCartItem } from "@/lib/atacado/cart-store";
 import { precoAtacado } from "@/lib/atacado/pricing";
@@ -522,9 +523,19 @@ export function PedidoAtacado() {
               </p>
             )}
             {faltam > 0 && (
-              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                Pedido mínimo de {minimoPecas} peças. {faltam === 1 ? "Falta 1 peça" : `Faltam ${faltam} peças`}.
-              </p>
+              <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <p>
+                  Pedido mínimo de {minimoPecas} peças. {faltam === 1 ? "Falta 1 peça" : `Faltam ${faltam} peças`}.
+                </p>
+                {/* Some quando o mínimo é atingido (faltam = 0). */}
+                <LinkVarejo
+                  href="/produtos"
+                  local="carrinho"
+                  className="inline-flex items-center min-h-[44px] text-[13px] text-amber-900 underline underline-offset-2 hover:text-kc-dark"
+                >
+                  Prefere levar menos peças? Compre no varejo
+                </LinkVarejo>
+              </div>
             )}
             {erro && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
 

@@ -83,6 +83,11 @@ export default async function ProductPage({ params }: Props) {
 
   if (!product) notFound();
 
+  // atacado_enabled fica fora dos dados enviados ao navegador: o varejo não
+  // cita o atacado no HTML (a coluna só interessa ao catálogo B2B).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { atacado_enabled: _b2b, ...produtoPublico } = product;
+
   // Convite TikTok Shop: link do produto, se cadastrado; senão, o perfil.
   const productTikTokUrl = normalizeTikTokUrl(product.tiktok_shop_url);
   const tiktokShop = tiktokShopConfig.ativo
@@ -149,7 +154,7 @@ export default async function ProductPage({ params }: Props) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <ProductClient
-        product={product as Product & { categories: Category | null }}
+        product={produtoPublico as Product & { categories: Category | null }}
         variants={variants}
         colorHexMap={colorHexMap}
         tiktokShop={tiktokShop}

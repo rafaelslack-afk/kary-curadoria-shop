@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Minus, Plus, Check, ShoppingBag } from "lucide-react";
 import { useAtacadoConfig } from "@/components/atacado/AtacadoProvider";
 import { BotaoCatalogo } from "@/components/atacado/BotaoCatalogo";
+import { LinkVarejo } from "@/components/atacado/LinkVarejo";
 import { SeletorPagamento, useFormaPagamento } from "@/components/atacado/SeletorPagamento";
 import { useAtacadoCart, MAX_QTD_POR_ITEM } from "@/lib/atacado/cart-store";
 import { precoAtacado } from "@/lib/atacado/pricing";
@@ -183,6 +184,17 @@ export function ProdutoAtacado({ product }: { product: AtacadoProduct }) {
           >
             Adicionar ao pedido{totalSelecionado > 0 ? ` (${totalSelecionado} ${totalSelecionado === 1 ? "peça" : "peças"})` : ""}
           </button>
+
+          {/* Atalho discreto para a mesma peça na loja de varejo */}
+          <p className="mt-2 text-center">
+            <LinkVarejo
+              href={`/produtos/${encodeURIComponent(product.slug)}`}
+              local="produto"
+              className="inline-flex items-center min-h-[44px] px-2 text-[13px] text-kc-muted underline underline-offset-2 hover:text-kc-dark"
+            >
+              Quer só 1 unidade? Compre no varejo
+            </LinkVarejo>
+          </p>
 
           {adicionado && (
             <div
