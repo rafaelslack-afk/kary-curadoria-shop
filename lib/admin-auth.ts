@@ -15,3 +15,9 @@ export async function requireAdmin(): Promise<NextResponse | null> {
   }
   return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 }
+
+// Mesma verificação de requireAdmin(), sem resposta 401: para rotas públicas
+// que devolvem mais dados (ex.: preço de custo) só quando há sessão de admin.
+export async function isAdminSession(): Promise<boolean> {
+  return (await requireAdmin()) === null;
+}

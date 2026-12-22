@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { semCamposInternos } from "@/lib/produto-publico";
 
 export const revalidate = 60;
 import { ProductCard } from "@/components/loja/product-card";
@@ -131,8 +132,10 @@ async function getFeaturedProducts() {
       .order("created_at", { ascending: false })
       .limit(8);
 
+    // Campos internos (preço de custo, flags de ERP e atacado) ficam fora dos
+    // dados enviados ao navegador — ver lib/produto-publico.ts.
     return (data ?? []).map((p) => ({
-      ...p,
+      ...semCamposInternos(p),
       total_stock: (p.product_variants as { stock_qty: number }[]).reduce(
         (sum: number, v: { stock_qty: number }) => sum + v.stock_qty,
         0
