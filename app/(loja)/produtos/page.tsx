@@ -27,7 +27,10 @@ async function getProductsAndCategories() {
         .order("name"),
     ]);
 
-    const products = (productsRes.data ?? []).map((p) => ({
+    // atacado_enabled fica fora dos dados enviados ao navegador: o varejo não
+    // cita o atacado no HTML (a coluna só interessa ao catálogo B2B).
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const products = (productsRes.data ?? []).map(({ atacado_enabled: _b2b, ...p }) => ({
       ...p,
       total_stock: (p.product_variants as { stock_qty: number }[]).reduce(
         (sum: number, v: { stock_qty: number }) => sum + v.stock_qty,
