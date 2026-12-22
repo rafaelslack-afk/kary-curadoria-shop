@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { semCamposInternos } from "@/lib/produto-publico";
 
 export const revalidate = 30;
 import type { Product, ProductVariant, Category } from "@/types/database";
@@ -83,10 +84,9 @@ export default async function ProductPage({ params }: Props) {
 
   if (!product) notFound();
 
-  // atacado_enabled fica fora dos dados enviados ao navegador: o varejo não
-  // cita o atacado no HTML (a coluna só interessa ao catálogo B2B).
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { atacado_enabled: _b2b, ...produtoPublico } = product;
+  // Campos internos (preço de custo, flags de ERP e atacado) ficam fora dos
+  // dados enviados ao navegador — ver lib/produto-publico.ts.
+  const produtoPublico = semCamposInternos(product);
 
   // Convite TikTok Shop: link do produto, se cadastrado; senão, o perfil.
   const productTikTokUrl = normalizeTikTokUrl(product.tiktok_shop_url);

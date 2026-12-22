@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin-auth";
+import { requireAdmin, isAdminSession } from "@/lib/admin-auth";
+import { semCamposInternos } from "@/lib/produto-publico";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeTikTokUrl } from "@/lib/tiktok-shop";
 import type { ProductUpdate } from "@/types/database";
@@ -36,7 +37,14 @@ export async function GET(
     );
   }
 
-  return NextResponse.json({ product_bundle_items: [], ...data });
+  // Rota pública: sem sessão de admin, os campos internos (preço de custo,
+  // flags de ERP e atacado) saem da resposta. O admin (tela de edição) recebe
+  // tudo, como antes. private/no-store: a resposta muda com a sessão.
+  const produto = { product_bundle_items: [], ...data };
+  const admin = await isAdminSession();
+  return NextResponse.json(admin ? produto : semCamposInternos(produto), {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
 
 // PUT /api/products/[id] — Update a product

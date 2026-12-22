@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { semCamposInternos } from "@/lib/produto-publico";
 import { CatalogClient } from "./catalog-client";
 import { getCatalogSeo } from "@/lib/catalog-seo";
 import type { Category, Product } from "@/types/database";
@@ -27,11 +28,10 @@ async function getProductsAndCategories() {
         .order("name"),
     ]);
 
-    // atacado_enabled fica fora dos dados enviados ao navegador: o varejo não
-    // cita o atacado no HTML (a coluna só interessa ao catálogo B2B).
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const products = (productsRes.data ?? []).map(({ atacado_enabled: _b2b, ...p }) => ({
-      ...p,
+    // Campos internos (preço de custo, flags de ERP e atacado) ficam fora dos
+    // dados enviados ao navegador — ver lib/produto-publico.ts.
+    const products = (productsRes.data ?? []).map((p) => ({
+      ...semCamposInternos(p),
       total_stock: (p.product_variants as { stock_qty: number }[]).reduce(
         (sum: number, v: { stock_qty: number }) => sum + v.stock_qty,
         0
