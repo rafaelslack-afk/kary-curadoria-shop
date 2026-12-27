@@ -42,6 +42,52 @@ export interface MEOrderData {
     state: string
   }
   products: MEProduct[]
+  /**
+   * Nota fiscal do envio. Ausente = declaração de conteúdo (payload de sempre).
+   * Presente = options.invoice.key + CNPJ e IE do remetente.
+   */
+  invoice?: {
+    key: string
+    companyDocument: string // CNPJ da loja
+    stateRegister: string   // inscrição estadual da loja
+  }
+}
+
+// ── Mensagens de erro do Melhor Envio em português ──────────────────────────
+// O ME responde { message, errors: { campo: [mensagens] } }. Em vez de mostrar
+// o JSON cru, junta as mensagens; nunca inclui dados pessoais do payload.
+const MSG_EXIGE_NOTA =
+  'Esta transportadora exige nota fiscal para este estado. Anexe o XML da NF-e acima e gere novamente.'
+
+export class MEJaPagoError extends Error {}
+
+function textosDoErro(body: unknown): string[] {
+  const out: string[] = []
+  const visitar = (v: unknown) => {
+    if (typeof v === 'string') out.push(v)
+    else if (Array.isArray(v)) v.forEach(visitar)
+    else if (v && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach(visitar)
+  }
+  if (body && typeof body === 'object') {
+    const b = body as Record<string, unknown>
+    if (b.errors) visitar(b.errors)
+    else if (b.error) visitar(b.error)
+    else if (typeof b.message === 'string') out.push(b.message)
+  } else if (typeof body === 'string') out.push(body)
+  return Array.from(new Set(out.map((t) => t.trim()).filter(Boolean)))
+}
+
+export function mensagemErroME(etapa: string, status: number, body: unknown): string {
+  const textos = textosDoErro(body)
+  const juntos = textos.join(' ').toLowerCase()
+  if (juntos.includes('declaração de conteúdo') && juntos.includes('nota fiscal')) return MSG_EXIGE_NOTA
+  if (textos.length > 0) return `O Melhor Envio recusou ${etapa}: ${textos.join(' ')}`
+  return `O Melhor Envio recusou ${etapa} (HTTP ${status}). Tente novamente em instantes.`
+}
+
+async function lerCorpo(res: Response): Promise<unknown> {
+  const t = await res.text().catch(() => '')
+  try { return t ? JSON.parse(t) : null } catch { return t }
 }
 
 // Passo 1: Adicionar frete ao carrinho do ME
@@ -144,6 +190,17 @@ export async function addToMECart(orderData: MEOrderData) {
     },
   }
 
+  // Com nota fiscal (docs ME, "Nota Fiscal vs. Declaração de Conteúdo"):
+  // options.invoice.key + inscrição estadual em from.state_register, CNPJ em
+  // from.company_document, non_commercial = false e sem options.dce.
+  // Sem nota o payload acima segue exatamente como sempre foi.
+  if (orderData.invoice) {
+    payload.from.company_document = orderData.invoice.companyDocument
+    payload.from.state_register = orderData.invoice.stateRegister
+    payload.options.non_commercial = false
+    ;(payload.options as { invoice: { key: string | null } }).invoice = { key: orderData.invoice.key }
+  }
+
   const res = await fetch(`${ME_BASE}/me/cart`, {
     method: 'POST',
     headers: meHeaders,
@@ -151,11 +208,49 @@ export async function addToMECart(orderData: MEOrderData) {
   })
 
   if (!res.ok) {
-    const err = await res.json()
-    throw new Error(`ME Cart error: ${JSON.stringify(err)}`)
+    throw new Error(mensagemErroME('o envio ao carrinho', res.status, await lerCorpo(res)))
   }
 
   return res.json() as Promise<{ id: string; [key: string]: unknown }>
+}
+
+/**
+ * Situação de um item/etiqueta do ME (GET /me/orders/{id}).
+ * null quando o item não existe mais (404).
+ */
+export async function getMEOrder(meOrderId: string): Promise<{
+  id: string
+  status: string | null
+  paid_at: string | null
+  generated_at: string | null
+  canceled_at: string | null
+} | null> {
+  const res = await fetch(`${ME_BASE}/me/orders/${encodeURIComponent(meOrderId)}`, {
+    method: 'GET',
+    headers: meHeaders,
+  })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(mensagemErroME('a consulta da etiqueta', res.status, await lerCorpo(res)))
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = (await res.json()) as any
+  return {
+    id: String(d?.id ?? meOrderId),
+    status: d?.status ?? null,
+    paid_at: d?.paid_at ?? null,
+    generated_at: d?.generated_at ?? null,
+    canceled_at: d?.canceled_at ?? null,
+  }
+}
+
+/** Remove um item ainda NÃO pago do carrinho (DELETE /me/cart/{id}). */
+export async function removeFromMECart(meOrderId: string) {
+  const res = await fetch(`${ME_BASE}/me/cart/${encodeURIComponent(meOrderId)}`, {
+    method: 'DELETE',
+    headers: meHeaders,
+  })
+  if (!res.ok && res.status !== 404) {
+    throw new Error(mensagemErroME('a remoção do item do carrinho', res.status, await lerCorpo(res)))
+  }
 }
 
 // Passo 2: Comprar o frete (débita da carteira ME)
@@ -167,13 +262,17 @@ export async function purchaseMEShipment(cartItemId: string) {
   })
 
   if (!res.ok) {
-    const errorData = await res.json()
-    const errorStr = JSON.stringify(errorData).toLowerCase()
+    const errorData = await lerCorpo(res)
+    const errorStr = JSON.stringify(errorData ?? '').toLowerCase()
+    // Item já pago (docs ME: 422 "Existe uma ou mais orders que já foram
+    // pagas."): não é erro para quem reaproveita o mesmo item.
+    if (errorStr.includes('já foram pagas') || errorStr.includes('already paid')) {
+      throw new MEJaPagoError('Item já pago no Melhor Envio')
+    }
     if (
       errorStr.includes('saldo') ||
       errorStr.includes('balance') ||
-      errorStr.includes('insufficient') ||
-      res.status === 422
+      errorStr.includes('insufficient')
     ) {
       throw new Error(
         'Saldo insuficiente na carteira do Melhor Envio. ' +
@@ -181,7 +280,7 @@ export async function purchaseMEShipment(cartItemId: string) {
         'Adicionar saldo e tente novamente.'
       )
     }
-    throw new Error(`ME Purchase error: ${JSON.stringify(errorData)}`)
+    throw new Error(mensagemErroME('a compra do frete', res.status, errorData))
   }
 
   return res.json()
@@ -196,8 +295,7 @@ export async function generateMELabel(cartItemId: string) {
   })
 
   if (!res.ok) {
-    const err = await res.json()
-    throw new Error(`ME Generate error: ${JSON.stringify(err)}`)
+    throw new Error(mensagemErroME('a geração da etiqueta', res.status, await lerCorpo(res)))
   }
 
   return res.json()
@@ -212,8 +310,7 @@ export async function printMELabel(cartItemId: string) {
   })
 
   if (!res.ok) {
-    const err = await res.json()
-    throw new Error(`ME Print error: ${JSON.stringify(err)}`)
+    throw new Error(mensagemErroME('a impressão da etiqueta', res.status, await lerCorpo(res)))
   }
 
   return res.json() as Promise<{ url?: string }>

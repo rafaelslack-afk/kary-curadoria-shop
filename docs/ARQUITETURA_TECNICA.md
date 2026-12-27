@@ -33,7 +33,7 @@ Documentação técnica completa do repositório `kary-curadoria-shop` para dese
 | Domínio | Tabelas | Origem / Notas |
 | :--- | :--- | :--- |
 | **Catálogo** | `categories` (`prefix`), `products` (`product_type`, `cost_price`, `erp_sync_enabled`, `notifica_erp_venda`, `atacado_enabled`, `tiktok_shop_url`), `product_variants` (`color`, `images[]`, `stock_qty`, `stock_min`), `product_bundle_items`, `colors`, `sizes` | `supabase/schema.sql` + migrations (`add_category_prefix`, `add_product_type_bundle`, `add_variant_images`, `products_atacado_enabled`, `tiktok_shop`) |
-| **Varejo & Estoque** | `customers`, `orders` (`pagbank_charge_id`, `pagbank_status`, `installments`, `payment_type`, `erp_notified_at`, `erp_notify_started_at`, `erp_notify_attempts`, `erp_last_error`, `tracking_context`), `order_items`, `inventory_log`, `coupons`, `abandoned_checkouts`, `order_total_checks` | `schema.sql` + migrations (`add_abandoned_checkouts`, `add_order_total_checks`, `add_orders_tracking_context`, `orders_erp_notified_at`, `orders_installments_payment_type`) |
+| **Varejo & Estoque** | `customers`, `orders` (`pagbank_charge_id`, `pagbank_status`, `installments`, `payment_type`, `erp_notified_at`, `erp_notify_started_at`, `erp_notify_attempts`, `erp_last_error`, `tracking_context`), `order_items`, `order_invoices` (NF-e do pedido para a etiqueta), `order_shipments` (item do carrinho do Melhor Envio, evita pagar duas etiquetas), `inventory_log`, `coupons`, `abandoned_checkouts`, `order_total_checks` | `schema.sql` + migrations (`order_invoices_shipments`, `add_abandoned_checkouts`, `add_order_total_checks`, `add_orders_tracking_context`, `orders_erp_notified_at`, `orders_installments_payment_type`) |
 | **Atacado (B2B)** | `wholesale_orders` (`order_number` `ATC-0001`, `discount_snapshot`, `romaneio_token`, `ip_hash`), `wholesale_order_items` (`base_unit_price`, `price_overridden`), sequência `wholesale_order_seq` | `create_atacado.sql`, `atacado_preco_bruto.sql` |
 | **CMS & Config** | `banners`, `nav_links`, `home_sections`, `system_config` (`plus_size_markup`, `tiktok_shop`, `last_erp_sync`, `atacado_*`, `chatbot_enabled`, `chatbot_limits`) | `create_banners.sql` e tabelas criadas no Supabase |
 | **ERP Sync** | `erp_color_mapping`, `erp_sync_errors` | Mapeamento de cores e fila de SKUs não encontrados |
@@ -49,7 +49,7 @@ Documentação técnica completa do repositório `kary-curadoria-shop` para dese
 
 ### 2.3 Row Level Security (RLS)
 - **Leitura pública (`anon` / `authenticated`):** apenas `categories`, `products`, `product_variants` e `banners` com `active = true`.
-- **Somente Service Role (RLS ativo, sem policies públicas e/ou `REVOKE ALL`):** `coupons`, `inventory_log`, `abandoned_checkouts`, `order_total_checks`, `wholesale_orders`, `wholesale_order_items`, `chat_*`.
+- **Somente Service Role (RLS ativo, sem policies públicas e/ou `REVOKE ALL`):** `coupons`, `inventory_log`, `abandoned_checkouts`, `order_total_checks`, `order_invoices`, `order_shipments`, `wholesale_orders`, `wholesale_order_items`, `chat_*`.
 - **Admin:** operações administrativas rodam via `createAdminClient()` / `createNoStoreAdminClient()` (service role) após validação de sessão em `requireAdmin()`.
 
 ### 2.4 Storage e Otimização de Imagens
@@ -178,7 +178,8 @@ flowchart TD
 
 ### 6.2 Painel Admin (`app/admin/` e 45 APIs em `app/api/admin/`)
 - **Telas:** `/admin/login`, `/admin` (dashboard), `/admin/pedidos` (`/[id]`), `/admin/produtos` (`/novo`, `/[id]`), `/admin/estoque`, `/admin/categorias` (`/nova`, `/[id]`), `/admin/cores`, `/admin/tamanhos`, `/admin/banners`, `/admin/menus`, `/admin/home`, `/admin/configuracoes/plus-size`, `/admin/configuracoes/tiktok-shop`, `/admin/cupons`, `/admin/clientes` (`/[id]`), `/admin/atacado` (`/[id]`, `/configuracoes`), `/admin/abandonos`, `/admin/erp-sync`, `/admin/chatbot`, `/admin/relatorios`.
-- **Grupos de APIs (`/api/admin/*`):** `stats`, `sidebar-counts`, `orders/[id]` (`address`, `label`, `erp-resend`), `products/upload`, `products/[id]/variants/[variantId]`, `sku/next`, `stock`, `colors`, `sizes`, `banners/*`, `home-sections/*`, `nav-links/*`, `config/plus-size-markup`, `config/tiktok-shop`, `coupons/*`, `customers/*`, `abandoned-checkouts`, `atacado/*`, `erp-sync*`, `chatbot/*`, `reports/*` (`sales`, `products`, `customers`, `payments`, `stock`).
+- **Etiqueta Melhor Envio com NF-e:** em `/admin/pedidos/[id]` o bloco "Nota Fiscal (NF-e)" anexa o XML (ou a chave) via `/api/admin/orders/[id]/invoice` (validação em `lib/nfe.ts`). Com nota, `addToMECart` envia `options.invoice.key`, `from.company_document` e `from.state_register` (IE do XML ou `MELHORENVIO_IE`), sem `options.dce`; sem nota, o payload é o de sempre (declaração de conteúdo). `order_shipments` guarda o id do item do carrinho antes da compra: uma nova tentativa consulta `GET /me/orders/{id}` e não recompra item já pago. A nota trava depois que a etiqueta é paga.
+- **Grupos de APIs (`/api/admin/*`):** `stats`, `sidebar-counts`, `orders/[id]` (`address`, `label`, `invoice`, `erp-resend`), `products/upload`, `products/[id]/variants/[variantId]`, `sku/next`, `stock`, `colors`, `sizes`, `banners/*`, `home-sections/*`, `nav-links/*`, `config/plus-size-markup`, `config/tiktok-shop`, `coupons/*`, `customers/*`, `abandoned-checkouts`, `atacado/*`, `erp-sync*`, `chatbot/*`, `reports/*` (`sales`, `products`, `customers`, `payments`, `stock`).
 
 ### 6.3 Scripts CLI (`scripts/`)
 - `scripts/consultar-parcelas-mp.mjs`: consulta read-only de parcelas no Mercado Pago via TSV (`order_number\tpagbank_charge_id`).
@@ -193,7 +194,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Supabase** | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Client / Server |
 | **Mercado Pago** | `MERCADOPAGO_ENV`, `MERCADOPAGO_ACCESS_TOKEN_SANDBOX`, `MERCADOPAGO_ACCESS_TOKEN_PRODUCTION`, `NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY` (+ fallbacks `_ENV`/`_PRODUCTION`/`_SANDBOX`) | Server / Client |
-| **Melhor Envio** | `MELHORENVIO_ENV`, `MELHORENVIO_TOKEN_SANDBOX`, `MELHORENVIO_TOKEN_PRODUCTION`, `MELHORENVIO_CEP_ORIGEM`, `MELHORENVIO_CPF`, `MELHORENVIO_CNPJ` | Server |
+| **Melhor Envio** | `MELHORENVIO_ENV`, `MELHORENVIO_TOKEN_SANDBOX`, `MELHORENVIO_TOKEN_PRODUCTION`, `MELHORENVIO_CEP_ORIGEM`, `MELHORENVIO_CPF`, `MELHORENVIO_CNPJ`, `MELHORENVIO_IE` (IE da loja, etiqueta com NF-e) | Server |
 | **Resend (E-mail)** | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_ADMIN`, `EMAIL_REPLY_TO` | Server |
 | **ERP Bidirecional** | `STOCK_SYNC_SECRET`, `ERP_BASE_URL`, `ERP_WEBHOOK_SECRET` | Server |
 | **Chatbot (Anthropic)** | `ANTHROPIC_API_KEY`, `CHAT_CIRCUIT_WINDOW_MS` (opcional), `CHAT_CIRCUIT_OPEN_MS` (opcional) | Server |
