@@ -155,6 +155,17 @@ export async function POST(
     lockAdquirido = true
     const registro = travado[0] as { me_order_id: string | null; invoice_key: string | null; paid_at: string | null; generated_at: string | null }
 
+    // Pedido com etiqueta gerada ANTES do controle em order_shipments: não há
+    // item do ME para reaproveitar, então gerar de novo compraria outra
+    // etiqueta. Bloqueado de propósito (decisão do lojista); quem precisar de
+    // uma nova etiqueta para esse pedido gera pelo painel do Melhor Envio.
+    if (!registro.me_order_id && order.label_url) {
+      return NextResponse.json(
+        { error: 'Este pedido já tem etiqueta gerada. Para não pagar outra, a geração foi bloqueada: use "Imprimir Etiqueta". Se precisar de uma nova etiqueta, gere pelo painel do Melhor Envio.' },
+        { status: 409 }
+      )
+    }
+
     const salvar = async (campos: Record<string, unknown>) => {
       const { error: e } = await admin
         .from('order_shipments')
