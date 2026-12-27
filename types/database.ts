@@ -299,3 +299,34 @@ export interface CustomerInsert {
   address_json?: Address | null;
   auth_user_id?: string | null;
 }
+
+// ---- NF-e do pedido (order_invoices) ----
+// Acesso só pelo servidor (service role). `xml` é NULL quando só a chave foi
+// digitada; nunca é enviado ao navegador.
+export interface OrderInvoice {
+  id: string;
+  order_id: string;
+  access_key: string;
+  number: string | null;
+  series: string | null;
+  issued_at: string | null;
+  total: number | null;
+  issuer_cnpj: string | null;
+  issuer_ie: string | null;
+  xml: string | null;
+  created_at: string;
+}
+
+// ---- Etiqueta do Melhor Envio do pedido (order_shipments) ----
+// Guarda o item do carrinho para que uma nova tentativa reaproveite o mesmo
+// item e nunca pague duas etiquetas.
+export interface OrderShipment {
+  order_id: string;
+  me_order_id: string | null;
+  invoice_key: string | null;
+  paid_at: string | null;
+  generated_at: string | null;
+  lock_until: string | null;
+  created_at: string;
+  updated_at: string;
+}

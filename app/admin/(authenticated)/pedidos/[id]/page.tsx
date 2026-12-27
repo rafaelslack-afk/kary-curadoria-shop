@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency, cn } from "@/lib/utils";
 import { paymentLabelDetalhado } from "@/lib/payment-option";
 import { getExternalTrackingInfo } from "@/lib/shipping-tracking";
+import { NotaFiscalPedido, type NotaResumo } from "@/components/admin/NotaFiscalPedido";
 import type { OrderStatus, PaymentMethod, NfStatus, Address } from "@/types/database";
 
 // -----------------------------------------------------------------------
@@ -172,6 +173,8 @@ export default function PedidoDetailPage() {
   const [generatingLabel, setGeneratingLabel] = useState(false);
   const [labelUrl, setLabelUrl] = useState<string | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
+  // NF-e anexada (undefined = ainda carregando): define o documento da etiqueta
+  const [notaEtiqueta, setNotaEtiqueta] = useState<NotaResumo | null | undefined>(undefined);
 
   useEffect(() => {
     if (id) fetchOrder();
@@ -584,7 +587,7 @@ export default function PedidoDetailPage() {
           </SectionCard>
 
           {/* Nota Fiscal */}
-          <SectionCard title="Nota Fiscal" icon={<FileText size={16} />}>
+          <SectionCard title="Nota Fiscal (registro manual)" icon={<FileText size={16} />}>
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <label className="block text-[11px] text-gray-400 uppercase tracking-wider mb-1">
@@ -681,6 +684,14 @@ export default function PedidoDetailPage() {
             <SaveButton section="status" />
           </SectionCard>
 
+          {/* NF-e para a etiqueta (acima do Melhor Envio) */}
+          {(order.status === "paid" || order.status === "preparing" || labelUrl) && (
+            <SectionCard title="Nota Fiscal (NF-e)" icon={<FileText size={16} />}>
+              {/* key: recarrega (e trava) a nota quando a etiqueta é gerada */}
+              <NotaFiscalPedido key={labelUrl ?? "sem-etiqueta"} orderId={order.id} onChange={setNotaEtiqueta} />
+            </SectionCard>
+          )}
+
           {/* Rastreio */}
           <SectionCard title="Código de Rastreio" icon={<Truck size={16} />}>
             <input
@@ -714,6 +725,15 @@ export default function PedidoDetailPage() {
                 <p className="text-[11px] text-gray-400 uppercase tracking-wider">
                   Melhor Envio
                 </p>
+
+                {/* Documento que será usado na etiqueta */}
+                {(order.status === "paid" || order.status === "preparing") && notaEtiqueta !== undefined && (
+                  <p className="text-xs text-gray-600">
+                    {notaEtiqueta
+                      ? `Com nota fiscal nº ${notaEtiqueta.numero ?? "—"}`
+                      : "Com declaração de conteúdo"}
+                  </p>
+                )}
 
                 {/* Botão Gerar: apenas enquanto etiqueta ainda não foi gerada */}
                 {(order.status === "paid" || order.status === "preparing") && (
