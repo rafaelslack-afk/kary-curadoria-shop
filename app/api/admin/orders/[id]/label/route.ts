@@ -114,12 +114,12 @@ export async function POST(
     // ── Documento do envio: nota fiscal anexada ou declaração de conteúdo ──
     const { data: nota, error: notaErr } = await admin
       .from('order_invoices')
-      .select('access_key, number, issuer_ie')
+      .select('access_key, number, issuer_ie, xml')
       .eq('order_id', params.id)
       .maybeSingle()
     if (notaErr) throw new Error(`Não foi possível ler a nota fiscal do pedido (${notaErr.message}).`)
 
-    let invoice: { key: string; companyDocument: string; stateRegister: string } | undefined
+    let invoice: { key: string; companyDocument: string; stateRegister: string; xmlContent: string | null } | undefined
     if (nota) {
       const loja = remetenteFiscal()
       const ie = (nota.issuer_ie ?? '').trim() || loja.ie
@@ -132,7 +132,7 @@ export async function POST(
       if ((order.shipping_service ?? '').toLowerCase().includes('azul')) {
         return NextResponse.json({ error: 'Etiqueta com nota fiscal pela Azul Cargo não é suportada (exige o conteúdo do XML no envio). Use outra transportadora.' }, { status: 400 })
       }
-      invoice = { key: nota.access_key, companyDocument: loja.cnpj, stateRegister: ie }
+      invoice = { key: nota.access_key, companyDocument: loja.cnpj, stateRegister: ie, xmlContent: nota.xml ?? null }
     }
     const chaveDesejada = invoice?.key ?? null
 

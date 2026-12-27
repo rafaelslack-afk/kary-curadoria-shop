@@ -770,6 +770,19 @@ export default function PedidoDetailPage() {
                   </a>
                 )}
 
+                {/* DANFE simplificado: acompanha o pacote em envio com nota (XML anexado) */}
+                {labelUrl && notaEtiqueta?.temXml && (
+                  <a
+                    href={`/admin/danfe/${order.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 text-xs text-[#A0622A] hover:underline"
+                  >
+                    <Printer size={12} />
+                    Imprimir DANFE simplificado
+                  </a>
+                )}
+
                 {labelError && (
                   <p className="text-xs text-red-500 leading-snug">
                     Erro: {labelError}
