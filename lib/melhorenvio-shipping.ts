@@ -50,6 +50,8 @@ export interface MEOrderData {
     key: string
     companyDocument: string // CNPJ da loja
     stateRegister: string   // inscrição estadual da loja
+    /** XML da NF-e (texto puro), quando anexado por arquivo. */
+    xmlContent?: string | null
   }
 }
 
@@ -198,7 +200,13 @@ export async function addToMECart(orderData: MEOrderData) {
     payload.from.company_document = orderData.invoice.companyDocument
     payload.from.state_register = orderData.invoice.stateRegister
     payload.options.non_commercial = false
-    ;(payload.options as { invoice: { key: string | null } }).invoice = { key: orderData.invoice.key }
+    // XML puro em options.invoice.xml_content, como o ERP da loja já faz
+    // (a doc do ME cita o campo; o ERP envia o texto do arquivo, sem base64).
+    // Só a chave (sem XML) continua indo apenas com `key`.
+    ;(payload.options as { invoice: { key: string | null; xml_content?: string } }).invoice = {
+      key: orderData.invoice.key,
+      ...(orderData.invoice.xmlContent ? { xml_content: orderData.invoice.xmlContent } : {}),
+    }
   }
 
   const res = await fetch(`${ME_BASE}/me/cart`, {

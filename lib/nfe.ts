@@ -83,6 +83,24 @@ const txt = (v: unknown): string | null => {
   return s.trim() || null;
 };
 
+// Parser sem entidades/DTD (o DOCTYPE já é recusado antes de chegar aqui).
+function parsear(xml: string): No {
+  return new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: "@_",
+    removeNSPrefix: true,
+    processEntities: false,
+    htmlEntities: false,
+    parseTagValue: false,
+    parseAttributeValue: false,
+    ignoreDeclaration: true,
+    ignorePiTags: true,
+    trimValues: true,
+    // <det> sempre como lista, mesmo com um item só
+    isArray: (nome) => nome === "det",
+  }).parse(xml);
+}
+
 /** Lê o XML de uma NF-e autorizada (nfeProc com protNFe). */
 export function lerXmlNFe(xml: string): { ok: true; dados: DadosNFe } | { ok: false; erro: string } {
   if (typeof xml !== "string" || !xml.trim()) return { ok: false, erro: "Arquivo vazio." };
@@ -91,18 +109,7 @@ export function lerXmlNFe(xml: string): { ok: true; dados: DadosNFe } | { ok: fa
 
   let doc: No;
   try {
-    doc = new XMLParser({
-      ignoreAttributes: false,
-      attributeNamePrefix: "@_",
-      removeNSPrefix: true,
-      processEntities: false,
-      htmlEntities: false,
-      parseTagValue: false,
-      parseAttributeValue: false,
-      ignoreDeclaration: true,
-      ignorePiTags: true,
-      trimValues: true,
-    }).parse(xml);
+    doc = parsear(xml);
   } catch {
     return { ok: false, erro: "Não foi possível ler o arquivo: não parece um XML válido." };
   }
@@ -189,4 +196,101 @@ export function erroEmitente(cnpjNota: string, cnpjLoja: string): string | null 
   const loja = so(cnpjLoja);
   if (!loja) return "O CNPJ da loja (remetente) não está configurado. Configure MELHORENVIO_CNPJ antes de anexar notas.";
   return so(cnpjNota) === loja ? null : "O CNPJ emitente da nota é diferente do CNPJ da loja (remetente da etiqueta).";
+}
+
+// ── DANFE Simplificado ──────────────────────────────────────────────────────
+// Dados para imprimir o DANFE Simplificado (etiqueta) a partir do XML já
+// validado e guardado em order_invoices. O Melhor Envio não gera o DANFE: ele
+// é responsabilidade de quem emite a nota (o ERP faz o mesmo localmente).
+
+export interface ParteDanfe {
+  nome: string | null;
+  documento: string | null; // CPF ou CNPJ (só dígitos)
+  ie: string | null;
+  uf: string | null;
+  endereco: string | null;
+  municipio: string | null;
+  cep: string | null;
+}
+
+export interface DadosDanfe {
+  chave: string;
+  numero: string;
+  serie: string;
+  emitidaEm: string | null;
+  tipoOperacao: "0 - ENTRADA" | "1 - SAÍDA";
+  naturezaOperacao: string | null;
+  protocolo: string | null;
+  autorizadaEm: string | null;
+  emitente: ParteDanfe;
+  destinatario: ParteDanfe;
+  entrega: ParteDanfe | null;
+  valorTotal: number | null;
+  itens: { codigo: string | null; descricao: string; quantidade: number | null; unidade: string | null; valorUnitario: number | null; valorTotal: number | null }[];
+  informacoes: string | null;
+}
+
+function parte(no: No, ender: No): ParteDanfe {
+  const e = ender ?? {};
+  const linha = [txt(e.xLgr), txt(e.nro), txt(e.xCpl), txt(e.xBairro)].filter(Boolean).join(", ");
+  return {
+    nome: txt(no?.xNome),
+    documento: so(no?.CNPJ ?? no?.CPF) || null,
+    ie: txt(no?.IE),
+    uf: txt(e.UF)?.toUpperCase() ?? null,
+    endereco: linha || null,
+    municipio: txt(e.xMun),
+    cep: so(e.CEP) || null,
+  };
+}
+
+export function dadosDanfe(xml: string): DadosDanfe | null {
+  if (!xml || /<!DOCTYPE|<!ENTITY/i.test(xml)) return null;
+  let doc: No;
+  try {
+    doc = parsear(xml);
+  } catch {
+    return null;
+  }
+  const proc: No = doc?.nfeProc;
+  const inf: No = (proc?.NFe ?? doc?.NFe)?.infNFe;
+  if (!inf) return null;
+  const prot: No = proc?.protNFe?.infProt ?? {};
+  const ide: No = inf.ide ?? {};
+  const chave = so(prot.chNFe) || so(inf["@_Id"]);
+  if (chave.length !== 44) return null;
+  const iso = (v: unknown) => {
+    const t = txt(v);
+    return t && !Number.isNaN(Date.parse(t)) ? new Date(t).toISOString() : null;
+  };
+  const dest: No = inf.dest ?? {};
+  const ent: No = inf.entrega;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const itens = ((inf.det ?? []) as any[]).map((d) => {
+    const p = d?.prod ?? {};
+    return {
+      codigo: txt(p.cProd),
+      descricao: txt(p.xProd) ?? "",
+      quantidade: num(p.qCom),
+      unidade: txt(p.uCom),
+      valorUnitario: num(p.vUnCom),
+      valorTotal: num(p.vProd),
+    };
+  });
+  return {
+    chave,
+    numero: String(Number(so(ide.nNF) || chave.slice(25, 34))),
+    serie: String(Number(so(ide.serie) || chave.slice(22, 25))),
+    emitidaEm: iso(ide.dhEmi ?? ide.dEmi),
+    tipoOperacao: so(ide.tpNF) === "0" ? "0 - ENTRADA" : "1 - SAÍDA",
+    naturezaOperacao: txt(ide.natOp),
+    protocolo: txt(prot.nProt),
+    autorizadaEm: iso(prot.dhRecbto),
+    emitente: parte(inf.emit, inf.emit?.enderEmit),
+    destinatario: parte(dest, dest.enderDest),
+    entrega: ent ? parte(ent, ent) : null,
+    valorTotal: num(inf.total?.ICMSTot?.vNF),
+    itens,
+    informacoes: txt(inf.infAdic?.infCpl),
+  };
 }

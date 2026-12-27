@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Loader2, Trash2, Upload, AlertTriangle } from "lucide-react";
+import { FileText, Loader2, Trash2, Upload, AlertTriangle, Printer } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
 // Bloco "Nota Fiscal (NF-e)" da tela do pedido, acima do Melhor Envio.
@@ -144,7 +144,17 @@ export function NotaFiscalPedido({
           )}
           {nota.valor != null && <p className="text-xs text-gray-600">Valor da nota: {formatCurrency(nota.valor)}</p>}
           <p className="text-[11px] text-gray-500 font-mono break-all">{formatarChave(nota.chave)}</p>
-          {!nota.temXml && <p className="text-[11px] text-gray-500">Anexada pela chave (sem XML).</p>}
+          {!nota.temXml && <p className="text-[11px] text-gray-500">Anexada pela chave (sem XML): sem DANFE simplificado aqui.</p>}
+          {nota.temXml && (
+            <a
+              href={`/admin/danfe/${orderId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-xs text-[#A0622A] hover:underline"
+            >
+              <Printer size={13} /> Imprimir DANFE simplificado
+            </a>
+          )}
           {travada ? (
             <p className="text-[11px] text-gray-500 pt-1">Etiqueta já paga ou gerada: a nota não pode ser trocada nem removida.</p>
           ) : (
