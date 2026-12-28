@@ -82,10 +82,15 @@ export default function DanfeSimplificadoPage() {
   return (
     <main className="danfe-tela">
       <style>{`
-        @page { size: 100mm 150mm; margin: 3mm; }
+        /* Impressão alinhada no canto superior esquerdo: a folha (96 x 146 mm)
+           fica em top:0 / left:0 e a página não tem margem. Sem "size" fixo
+           de propósito: com size 100x150 e outro papel selecionado (A4, ou o
+           tamanho da etiqueta da impressora térmica), o Chrome CENTRALIZA a
+           página no papel. Sem size, a página é o próprio papel escolhido. */
+        @page { margin: 0; }
         .danfe-tela { min-height: 100vh; background: #f3f4f6; padding: 16px; font-family: Arial, Helvetica, sans-serif; }
-        .danfe-barra { max-width: 100mm; margin: 0 auto 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
-        .danfe-folha { width: 94mm; min-height: 144mm; margin: 0 auto; background: #fff; color: #000; padding: 0; font-size: 7.5pt; line-height: 1.25; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+        .danfe-barra { width: 96mm; margin: 0 0 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+        .danfe-folha { width: 96mm; min-height: 146mm; margin: 0; background: #fff; color: #000; padding: 0; font-size: 7.5pt; line-height: 1.25; box-shadow: 0 1px 4px rgba(0,0,0,.15); box-sizing: border-box; }
         .danfe-box { border: 0.3mm solid #000; padding: 1.2mm 1.6mm; margin-top: -0.3mm; }
         .danfe-folha > .danfe-box:first-child { margin-top: 0; }
         .danfe-label { font-size: 6pt; text-transform: uppercase; color: #000; letter-spacing: .02em; }
@@ -97,9 +102,10 @@ export default function DanfeSimplificadoPage() {
         .danfe-itens th, .danfe-itens td { border-bottom: 0.2mm solid #999; padding: 0.6mm 0.4mm; text-align: left; vertical-align: top; }
         .danfe-itens td.num, .danfe-itens th.num { text-align: right; white-space: nowrap; }
         @media print {
-          .danfe-tela { background: #fff; padding: 0; min-height: 0; }
+          html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+          .danfe-tela { background: #fff; padding: 0; margin: 0; min-height: 0; }
           .danfe-barra { display: none; }
-          .danfe-folha { box-shadow: none; margin: 0; min-height: 0; }
+          .danfe-folha { position: absolute; top: 0; left: 0; margin: 0; min-height: 0; box-shadow: none; }
         }
       `}</style>
 
@@ -115,7 +121,7 @@ export default function DanfeSimplificadoPage() {
           <input type="checkbox" checked={comItens} onChange={(e) => setComItens(e.target.checked)} />
           Listar itens
         </label>
-        <span className="text-gray-500 text-xs w-full">Etiqueta 10 × 15 cm. Pedido #{dados.pedido ?? "—"}</span>
+        <span className="text-gray-500 text-xs w-full">Etiqueta 10 × 15 cm, alinhada no canto superior esquerdo. Na janela de impressão: tamanho 100 × 150 mm, margens &quot;Nenhuma&quot; e escala 100%. Pedido #{dados.pedido ?? "—"}</span>
       </div>
 
       <div className="danfe-folha">
